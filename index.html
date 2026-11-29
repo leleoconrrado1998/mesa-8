@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#101611">
+    <meta name="description" content="Jogue sinuca em primeira pessoa em uma mesa de treino livre.">
+    <title>Mesa 8 — Sinuca em primeira pessoa</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <main class="game" aria-label="Mesa 8">
+      <canvas id="game-canvas" aria-label="Mesa de sinuca em três dimensões" tabindex="-1"></canvas>
+      <div class="scene-shade" aria-hidden="true"></div>
+
+      <header class="game-hud" aria-label="Painel do jogo">
+        <div class="brand" aria-label="Mesa 8">
+          <span class="brand-mark" aria-hidden="true"><span>8</span></span>
+          <span class="brand-name" aria-hidden="true">Mesa 8</span>
+        </div>
+
+        <p id="game-status" class="game-status" aria-live="polite">Treino livre</p>
+
+        <div class="hud-right">
+          <dl class="scoreboard" aria-label="Placar">
+            <div class="score-item">
+              <dt>Tacadas</dt>
+              <dd id="shot-count">0</dd>
+            </div>
+            <div class="score-item">
+              <dt>Encaçapadas</dt>
+              <dd id="pocketed-count">0/15</dd>
+            </div>
+          </dl>
+
+          <div class="hud-tools" aria-label="Opções">
+            <button id="help-button" class="icon-button" type="button" aria-label="Ver controles" title="Ver controles">
+              <span class="help-icon" aria-hidden="true">?</span>
+            </button>
+            <button id="fullscreen-button" class="icon-button" type="button" aria-label="Alternar tela cheia" title="Alternar tela cheia">
+              <span class="fullscreen-icon" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <section id="start-overlay" class="start-overlay" aria-labelledby="overlay-title">
+        <div class="start-panel">
+          <h1 id="overlay-title">Mesa <em>8</em></h1>
+          <p id="overlay-description">Sinuca em primeira pessoa. Circule pela mesa, incline-se e mire pelo taco.</p>
+
+          <div class="start-actions">
+            <button id="start-button" class="start-button" type="button">Jogar</button>
+            <button id="restart-button" class="restart-button" type="button" hidden>Reiniciar mesa</button>
+          </div>
+
+          <section class="control-guide" aria-label="Controles">
+            <p class="control-heading" aria-hidden="true">Controles</p>
+            <ul class="desktop-guide">
+              <li>
+                <span>Andar</span>
+                <span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
+              </li>
+              <li>
+                <span>Olhar</span>
+                <span class="keys"><kbd>Mouse</kbd><kbd>Setas</kbd></span>
+              </li>
+              <li>
+                <span>Abaixar</span>
+                <span class="keys"><kbd>C</kbd></span>
+              </li>
+              <li>
+                <span>Inclinar</span>
+                <span class="keys"><kbd>Q</kbd><kbd>E</kbd></span>
+              </li>
+              <li>
+                <span>Preparar</span>
+                <span class="keys"><kbd>F</kbd></span>
+              </li>
+              <li>
+                <span>Dar tacada</span>
+                <span class="keys"><kbd>Clique</kbd><kbd>Espaço</kbd></span>
+              </li>
+            </ul>
+            <p class="desktop-guide-note">Segure e solte para dar a tacada. <kbd>Esc</kbd> pausa.</p>
+            <p class="touch-guide">Arraste o cenário para olhar. Use os botões para andar, se inclinar e mirar. Segure e solte <strong>Tacada</strong> para jogar.</p>
+          </section>
+        </div>
+      </section>
+
+      <div class="game-footer">
+        <p id="game-hint" class="game-hint" aria-live="polite"></p>
+      </div>
+
+      <div id="touch-controls" class="touch-controls" hidden>
+        <div class="touch-pad" aria-label="Andar">
+          <button type="button" data-action="forward" aria-label="Andar para a frente">Frente</button>
+          <button type="button" data-action="left" aria-label="Andar para a esquerda">Esq.</button>
+          <button type="button" data-action="back" aria-label="Andar para trás">Atrás</button>
+          <button type="button" data-action="right" aria-label="Andar para a direita">Dir.</button>
+        </div>
+        <div class="touch-actions" aria-label="Postura e tacada">
+          <button type="button" data-action="lean-left" aria-label="Inclinar para a esquerda">Incl. esq.</button>
+          <button type="button" data-action="lean-right" aria-label="Inclinar para a direita">Incl. dir.</button>
+          <button type="button" data-action="crouch" aria-pressed="false">Abaixar</button>
+          <button type="button" data-action="aim" aria-pressed="false">Mirar</button>
+          <button type="button" data-action="shoot">Tacada</button>
+        </div>
+      </div>
+    </main>
+    <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

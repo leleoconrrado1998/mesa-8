@@ -1,0 +1,12 @@
+{
+  "name": "mesa-8",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node serve.mjs"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  }
+}
