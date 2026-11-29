@@ -9,6 +9,7 @@
   --line-color: rgb(231 217 187 / 19%);
   --gutter: clamp(1.125rem, 3.35vw, 3.75rem);
   --hud-height: 5.25rem;
+  --under-hud: calc(var(--hud-height) + 0.6rem + env(safe-area-inset-top));
 }
 
 *, *::before, *::after {
@@ -345,7 +346,7 @@ button:focus-visible {
   list-style: none;
 }
 
-.desktop-guide li {
+.desktop-guide li, .play-guide li {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -397,7 +398,7 @@ kbd {
 .aim-controls {
   position: absolute;
   z-index: 3;
-  inset: calc(var(--hud-height) + 0.6rem + env(safe-area-inset-top)) var(--gutter) auto;
+  inset: var(--under-hud) var(--gutter) auto;
   display: none;
   width: max-content;
   max-width: calc(100% - 2 * var(--gutter));
@@ -440,11 +441,14 @@ body[data-aiming="true"] .aim-controls {
 .game-footer {
   position: absolute;
   z-index: 3;
-  inset: auto var(--gutter) max(1.2rem, env(safe-area-inset-bottom)) var(--gutter);
+  inset: var(--under-hud) var(--gutter) auto;
   display: grid;
   justify-items: center;
-  gap: 0.65rem;
   pointer-events: none;
+}
+
+body[data-aiming="true"] .game-footer {
+  top: calc(var(--under-hud) + 2.7rem);
 }
 
 .game:has(#start-overlay:not([hidden])) :is(.game-footer, .aim-controls) {
@@ -452,7 +456,7 @@ body[data-aiming="true"] .aim-controls {
 }
 
 .game-hint {
-  max-width: 34rem;
+  max-width: min(34rem, 100%);
   margin: 0;
   padding: 0.65rem 0.95rem;
   border: 1px solid var(--line-color);
@@ -466,6 +470,117 @@ body[data-aiming="true"] .aim-controls {
 
 .game-hint:empty {
   display: none;
+}
+
+.play-controls, .shot-power-panel {
+  position: absolute;
+  z-index: 4;
+  display: none;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line-color);
+  border-radius: 0.48rem;
+  background: rgb(13 20 15 / 92%);
+}
+
+.game:has(#start-overlay[hidden]) :is(.play-controls, .shot-power-panel) {
+  display: block;
+}
+
+.play-controls {
+  bottom: max(1.2rem, env(safe-area-inset-bottom));
+  left: max(var(--gutter), env(safe-area-inset-left));
+  width: 19rem;
+  pointer-events: none;
+}
+
+.play-controls .control-heading {
+  margin-bottom: 0.42rem;
+}
+
+.play-guide {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.28rem 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.play-guide li {
+  font-size: 0.78rem;
+}
+
+.play-guide kbd, .power-shortcuts kbd {
+  min-width: 1rem;
+  min-height: 1.24rem;
+  padding-inline: 0.16rem;
+  font-size: 0.69rem;
+}
+
+.shot-power-panel {
+  top: var(--under-hud);
+  right: max(var(--gutter), env(safe-area-inset-right));
+  width: 13rem;
+}
+
+.shot-power-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  color: #e1dccc;
+  font-size: 0.83rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+#shot-power-value {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.shot-power-settings {
+  display: grid;
+  grid-template-columns: 2.1rem minmax(0, 1fr) 2.1rem;
+  align-items: center;
+  gap: 0.34rem;
+  margin-top: 0.42rem;
+}
+
+#shot-power {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.1rem;
+  margin: 0;
+  accent-color: var(--gold);
+  cursor: ew-resize;
+}
+
+#shot-power:focus-visible {
+  outline: 2px solid #f9d99c;
+  outline-offset: 2px;
+}
+
+.power-step {
+  min-width: 0;
+  min-height: 2.1rem;
+  padding: 0;
+  border: 1px solid var(--line-color);
+  border-radius: 0.33rem;
+  background: #232c22;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.power-step:hover, .power-step:active {
+  border-color: var(--gold);
+  background: #3b3b2d;
+}
+
+.power-shortcuts {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.22rem 0.55rem 0;
 }
 
 .touch-controls {
@@ -542,6 +657,19 @@ body[data-aiming="true"] .touch-aim-actions {
   background: #f1d196;
 }
 
+@media (min-width: 761px) and (max-width: 1100px) {
+  .aim-controls, .game-footer {
+    right: calc(var(--gutter) + 13.85rem);
+  }
+
+  .aim-controls {
+    max-width: calc(100% - 2 * var(--gutter) - 13.85rem);
+    margin-inline: 0;
+  }
+
+  .game-footer { justify-items: start; }
+}
+
 @media (max-width: 760px) {
   :root { --hud-height: 4.5rem; }
 
@@ -559,6 +687,32 @@ body[data-aiming="true"] .touch-aim-actions {
   .hud-tools { gap: 0.3rem; }
   .score-item dd { font-size: 0.985rem; }
   .icon-button { width: 2.25rem; height: 2.25rem; }
+
+  .play-controls { width: 17rem; padding-inline: 0.6rem; }
+  .play-guide { column-gap: 0.55rem; }
+  .play-guide li { font-size: 0.75rem; }
+
+  .shot-power-panel {
+    top: auto;
+    bottom: max(1.2rem, env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 590px) {
+  .play-controls, .shot-power-panel {
+    width: min(12rem, calc(50% - var(--gutter) - 0.3rem));
+    padding: 0.5rem 0.55rem;
+  }
+
+  .play-guide { grid-template-columns: minmax(0, 1fr); }
+  .power-full-label { display: none; }
+
+  .shot-power-settings { grid-template-columns: 1.85rem minmax(0, 1fr) 1.85rem; }
+  .power-shortcuts { padding-inline: 0.4rem; }
+
+  body[data-aiming="true"] .game-footer {
+    top: calc(var(--under-hud) + 4.25rem);
+  }
 }
 
 @media (max-width: 535px) {
@@ -596,9 +750,23 @@ body[data-aiming="true"] .touch-aim-actions {
   body[data-aiming="true"] .aim-controls { display: none; }
   .touch-controls { display: flex; }
   .desktop-guide, .desktop-guide-note { display: none; }
+  .game:has(#start-overlay[hidden]) .play-controls { display: none; }
 
   .touch-guide { display: block; }
-  .game-footer { inset: calc(var(--hud-height) + 0.6rem + env(safe-area-inset-top)) var(--gutter) auto; }
+
+  .game-footer, body[data-aiming="true"] .game-footer {
+    inset: var(--under-hud) var(--gutter) auto;
+    justify-items: center;
+  }
+
+  .shot-power-panel {
+    inset: auto auto calc(max(0.85rem, env(safe-area-inset-bottom)) + 5.7rem) max(var(--gutter), env(safe-area-inset-left));
+    width: min(10.1rem, 46vw);
+    padding: 0.45rem 0.5rem;
+  }
+
+  .shot-power-settings { grid-template-columns: 2.1rem minmax(0, 1fr) 2.1rem; }
+  .power-shortcuts, .power-full-label { display: none; }
 }
 
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 480px) {

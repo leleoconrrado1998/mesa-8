@@ -14,6 +14,10 @@ const gameStatus = document.querySelector('#game-status');
 const shotCount = document.querySelector('#shot-count');
 const pocketedCount = document.querySelector('#pocketed-count');
 const hint = document.querySelector('#game-hint');
+const powerRange = document.querySelector('#shot-power');
+const powerValue = document.querySelector('#shot-power-value');
+const powerDecrease = document.querySelector('#power-decrease');
+const powerIncrease = document.querySelector('#power-increase');
 const touchControls = document.querySelector('#touch-controls');
 const touchAim = touchControls.querySelector('[data-action="aim"]');
 const touchCrouch = touchControls.querySelector('[data-action="crouch"]');
@@ -25,8 +29,10 @@ const STANDING_HEIGHT = 1.57;
 const CROUCH_HEIGHT = 1.08;
 const START = { x: 0, y: STANDING_HEIGHT, z: 2.42, yaw: 0, pitch: -0.28, roll: 0 };
 const WALK_LIMIT = { x: 3.11, z: 3.18 };
-const POWER_TIME = 0.95;
-const STRIKE_TIME = 0.088;
+const BACKSWING_TIME = 0.14;
+const FORWARD_TIME = 0.085;
+const POWER_INCREMENT = 5;
+const DRAG_THRESHOLD = 4;
 const DEGREE = Math.PI / 180;
 const TWO_PI = 2 * Math.PI;
 const LOOK_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
@@ -69,13 +75,12 @@ function init() {
   let playing = false;
   let started = false;
   let locked = false;
+  let deliberateUnlock = false;
   let aiming = false;
   let crouched = false;
   let aimYaw = 0;
   let aimPitch = -0.09;
   let touchTipMode = false;
-  let chargeInput = null;
-  let power = 0;
   let stroke = null;
   let drag = null;
   let scratch = false;
@@ -86,13 +91,19 @@ function init() {
   let elapsed = 0;
 
   function requestMouse() {
-    if (!coarsePointer.matches && canvas.requestPointerLock && document.pointerLockElement !== canvas) {
+    if (!aiming && !coarsePointer.matches && canvas.requestPointerLock && document.pointerLockElement !== canvas) {
       try {
         canvas.requestPointerLock()?.catch(() => {});
       } catch {
         // Dragging and the arrow keys remain available in embedded browsers.
       }
     }
+  }
+
+  function releaseMouse() {
+    if (document.pointerLockElement !== canvas) return;
+    deliberateUnlock = true;
+    document.exitPointerLock();
   }
 
   function resume() {
@@ -109,8 +120,6 @@ function init() {
   function abortInput() {
     keys.clear();
     touchActions.clear();
-    chargeInput = null;
-    power = 0;
     drag = null;
   }
 
@@ -118,7 +127,7 @@ function init() {
     if (!started) return;
     playing = false;
     abortInput();
-    if (document.pointerLockElement === canvas) document.exitPointerLock();
+    releaseMouse();
     write(overlayTitle, help ? 'Controles' : 'Jogo pausado');
     write(overlayDescription, help ? 'Explore a mesa e alinhe a tacada pela posição do taco.' : 'Volte à mesa para continuar o treino.');
     write(startButton, 'Continuar');
@@ -172,6 +181,7 @@ function init() {
     touchTipMode = false;
     aiming = true;
     messageRemaining = 0;
+    releaseMouse();
   }
 
   function adjustingTip() {
@@ -201,16 +211,17 @@ function init() {
     }
   }
 
-  function startCharge(input) {
-    if (!playing || !aiming || stroke || chargeInput !== null || game.isMoving()) return;
-    chargeInput = input;
-    power = 0.05;
+  function setPower(value) {
+    const percent = clamp(value, Number(powerRange.min), Number(powerRange.max));
+    powerRange.valueAsNumber = percent;
+    const label = `${percent}%`;
+    write(powerValue, label);
+    powerRange.setAttribute('aria-valuetext', label);
   }
 
-  function releaseCharge(input) {
-    if (chargeInput !== input) return;
-    chargeInput = null;
-    stroke = { remaining: STRIKE_TIME, power, yaw: aimYaw, ...shotSetup };
+  function beginStroke() {
+    if (!playing || !aiming || stroke || game.isMoving() || game.balls[0].pocketed) return;
+    stroke = { progress: 0, power: powerRange.valueAsNumber / 100, yaw: aimYaw, ...shotSetup };
   }
 
   function contactWhite() {
@@ -220,7 +231,6 @@ function init() {
     }
     aiming = false;
     touchTipMode = false;
-    power = 0;
     stroke = null;
   }
 
@@ -318,12 +328,10 @@ function init() {
     else if (messageRemaining > 0) text = message;
     else if (pocketed === 15) text = 'Reinicie a mesa no menu para jogar de novo.';
     else if (stroke) text = '';
-    else if (chargeInput !== null) text = 'Solte para dar a tacada';
     else if (aiming) {
-      if (coarsePointer.matches) text = touchTipMode ? 'Arraste para mover a ponta do taco' : 'Arraste para mirar · Segure e solte Tacada';
+      if (coarsePointer.matches) text = touchTipMode ? 'Arraste para mover a ponta do taco' : 'Arraste para mirar · Toque em Tacada para bater';
       else if (adjustingTip()) text = 'Mova a ponta do taco sobre a branca';
-      else if (!locked) text = 'Arraste com o botão direito para mirar · Segure e solte o esquerdo para bater';
-      else text = 'Segure e solte o clique esquerdo para bater';
+      else text = 'Arraste para corrigir a mira · Clique ou pressione Espaço para bater';
     } else if (game.isMoving()) text = 'Observe a mesa enquanto as bolas rolam';
     else if (coarsePointer.matches) text = 'Explore a mesa · Toque em Mirar para preparar a tacada';
     else text = locked ? 'F para preparar a tacada' : 'Arraste para olhar · F para preparar a tacada';
@@ -333,6 +341,14 @@ function init() {
   startButton.addEventListener('click', resume);
   restartButton.addEventListener('click', restart);
   helpButton.addEventListener('click', () => pause(true));
+  powerRange.addEventListener('input', () => setPower(powerRange.valueAsNumber));
+  for (const [button, delta] of [[powerDecrease, -POWER_INCREMENT], [powerIncrease, POWER_INCREMENT]]) {
+    button.addEventListener('click', (event) => {
+      setPower(powerRange.valueAsNumber + delta);
+      if (event.detail > 0) canvas.focus({ preventScroll: true });
+    });
+  }
+  setPower(powerRange.valueAsNumber);
   fullscreenButton.addEventListener('click', async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
@@ -345,10 +361,13 @@ function init() {
   document.addEventListener('pointerlockchange', () => {
     const wasLocked = locked;
     locked = document.pointerLockElement === canvas;
-    if (wasLocked && !locked && playing) pause();
+    const intentional = deliberateUnlock;
+    deliberateUnlock = false;
+    if (locked && (!playing || aiming)) releaseMouse();
+    if (wasLocked && !locked && playing && !intentional) pause();
   });
   document.addEventListener('mousemove', (event) => {
-    if (playing && locked) look(event.movementX, event.movementY, event.shiftKey || touchTipMode);
+    if (playing && locked && !aiming) look(event.movementX, event.movementY);
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && playing) pause();
@@ -357,7 +376,16 @@ function init() {
 
   document.addEventListener('keydown', (event) => {
     if (!playing) return;
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
     if ((event.target instanceof HTMLButtonElement) && event.code === 'Space') return;
+    if (event.target === powerRange && !event.shiftKey && LOOK_KEYS.includes(event.code)) return;
+    const powerDirection = Number(event.key === ']' || event.key === '+')
+      - Number(event.key === '[' || event.key === '-');
+    if (powerDirection) {
+      event.preventDefault();
+      setPower(powerRange.valueAsNumber + powerDirection * POWER_INCREMENT);
+      return;
+    }
     if (LOOK_KEYS.includes(event.code) || MOVE_KEYS.includes(event.code) || event.code === 'Space') event.preventDefault();
     keys.add(event.code);
     if (event.repeat) return;
@@ -371,45 +399,55 @@ function init() {
       const y = Number(event.code === 'ArrowDown') - Number(event.code === 'ArrowUp');
       look(x * 8, y * 8, true);
     }
-    if (event.code === 'Space') startCharge('keyboard');
+    if (event.code === 'Space') beginStroke();
   });
   document.addEventListener('keyup', (event) => {
     keys.delete(event.code);
-    if (event.code === 'Space') releaseCharge('keyboard');
   });
 
   canvas.addEventListener('contextmenu', (event) => event.preventDefault());
   canvas.addEventListener('pointerdown', (event) => {
-    if (!playing) return;
-    if (aiming && event.pointerType === 'mouse' && event.button === 0 && !event.shiftKey) {
-      if (!locked) canvas.setPointerCapture(event.pointerId);
-      startCharge(event.pointerId);
-    } else if (!locked && drag === null && (event.button === 0 || event.button === 2)) {
-      canvas.setPointerCapture(event.pointerId);
-      drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
-    }
+    if (!playing || locked || stroke || drag !== null || (event.button !== 0 && event.button !== 2)) return;
+    canvas.focus({ preventScroll: true });
+    canvas.setPointerCapture(event.pointerId);
+    drag = {
+      id: event.pointerId, x: event.clientX, y: event.clientY,
+      shot: aiming && event.pointerType === 'mouse' && event.button === 0 && !event.shiftKey,
+      lock: !aiming && event.pointerType === 'mouse' && event.button === 0,
+    };
   });
   canvas.addEventListener('pointermove', (event) => {
     if (playing && !locked && drag?.id === event.pointerId) {
-      look(event.clientX - drag.x, event.clientY - drag.y, event.shiftKey || touchTipMode);
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      if ((drag.shot || drag.lock) && !event.shiftKey && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      drag.shot = false;
+      drag.lock = false;
+      look(dx, dy, event.shiftKey || touchTipMode);
       drag.x = event.clientX;
       drag.y = event.clientY;
     }
   });
   canvas.addEventListener('pointerup', (event) => {
-    if (drag?.id === event.pointerId) drag = null;
-    releaseCharge(event.pointerId);
+    if (drag?.id !== event.pointerId) return;
+    const clicked = !event.shiftKey && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_THRESHOLD;
+    const { shot, lock } = drag;
+    drag = null;
+    if (clicked && shot) beginStroke();
+    if (clicked && lock) requestMouse();
   });
-  canvas.addEventListener('pointercancel', (event) => {
-    if (drag?.id === event.pointerId) drag = null;
-    if (chargeInput === event.pointerId) {
-      chargeInput = null;
-      power = 0;
-    }
-  });
+  for (const eventName of ['pointercancel', 'lostpointercapture']) {
+    canvas.addEventListener(eventName, (event) => {
+      if (drag?.id === event.pointerId) drag = null;
+    });
+  }
 
   for (const button of touchControls.querySelectorAll('[data-action]')) {
     const { action } = button.dataset;
+    if (action === 'shoot') {
+      button.addEventListener('click', beginStroke);
+      continue;
+    }
     button.addEventListener('pointerdown', (event) => {
       if (!playing) return;
       button.setPointerCapture(event.pointerId);
@@ -419,19 +457,11 @@ function init() {
       if (action === 'tip-mode' && aiming && !stroke) touchTipMode = !touchTipMode;
       if (action === 'cue-up') setElevation(DEGREE);
       if (action === 'cue-down') setElevation(-DEGREE);
-      if (action === 'shoot') startCharge(event.pointerId);
     });
-    button.addEventListener('pointerup', (event) => {
-      touchActions.delete(action);
-      if (action === 'shoot') releaseCharge(event.pointerId);
-    });
-    button.addEventListener('pointercancel', (event) => {
-      touchActions.delete(action);
-      if (chargeInput === event.pointerId) {
-        chargeInput = null;
-        power = 0;
-      }
-    });
+    const endTouch = () => touchActions.delete(action);
+    button.addEventListener('pointerup', endTouch);
+    button.addEventListener('pointercancel', endTouch);
+    button.addEventListener('lostpointercapture', endTouch);
   }
 
   let previous = performance.now();
@@ -442,10 +472,9 @@ function init() {
       elapsed += dt;
       messageRemaining = Math.max(0, messageRemaining - dt);
       movePlayer(dt);
-      if (chargeInput !== null) power = Math.min(1, power + dt / POWER_TIME);
       if (stroke) {
-        stroke.remaining -= dt;
-        if (stroke.remaining <= 0) contactWhite();
+        stroke.progress += dt;
+        if (stroke.progress >= BACKSWING_TIME + FORWARD_TIME) contactWhite();
       }
       stepGame(dt);
     }
@@ -457,14 +486,16 @@ function init() {
       cue.targetZ = white.z;
       cue.dx = Math.sin(yaw);
       cue.dz = -Math.cos(yaw);
-      cue.pull = stroke ? stroke.power * stroke.remaining / STRIKE_TIME : power;
-      cue.strikeProgress = stroke ? 1 - stroke.remaining / STRIKE_TIME : 0;
+      const backswing = stroke ? Math.min(stroke.progress / BACKSWING_TIME, 1) : 0;
+      const forward = stroke ? Math.max((stroke.progress - BACKSWING_TIME) / FORWARD_TIME, 0) : 0;
+      cue.pull = stroke ? stroke.power * backswing * (1 - forward * forward) : 0;
+      cue.strikeProgress = forward;
       cue.tipX = stroke?.tipX ?? shotSetup.tipX;
       cue.tipY = stroke?.tipY ?? shotSetup.tipY;
       cue.elevation = stroke?.elevation ?? shotSetup.elevation;
     }
     sound.update(camera, game.balls, playing);
-    scene.render({ camera, balls: game.balls, cue: aiming ? cue : null, elapsed });
+    scene.render({ camera, balls: game.balls, cue: aiming ? cue : null, heldCue: playing && !aiming, elapsed });
     refreshHud();
     requestAnimationFrame(frame);
   }

@@ -481,8 +481,10 @@ function makeBalls(scene) {
 
 function makeCue(scene, palette) {
   const group = new THREE.Group();
-  const ash = material(0xd3a267, .37, 0, palette.grain);
-  const ferrule = material(0xf3e2bc, .24);
+  const ash = material(0xe4b77d, .37, 0, palette.grain);
+  ash.emissive.setHex(0x624326);
+  ash.emissiveIntensity = .18;
+  const ferrule = material(0xffefd0, .24);
   const tip = material(0x476963, .87);
   const butt = material(0x62402a, .42, 0, palette.grain);
   const roundedTip = new THREE.SphereGeometry(CUE_TIP_RADIUS, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
@@ -532,6 +534,11 @@ export function createScene(canvas) {
   scene.fog = new THREE.FogExp2(0x181b12, .051);
   const view = new THREE.PerspectiveCamera(53, 1, .037, 29);
   view.rotation.order = 'YXZ';
+  const foreground = new THREE.Scene();
+  const foregroundView = new THREE.PerspectiveCamera(53, 1, .037, 4);
+  const carryLight = new THREE.DirectionalLight(0xffe3b5, 1.65);
+  carryLight.position.set(-.9, 1.8, -.5);
+  foreground.add(carryLight, new THREE.HemisphereLight(0xf6e6cc, 0x685444, 1.25));
 
   const grain = grainTexture();
   const palette = {
@@ -564,15 +571,18 @@ export function createScene(canvas) {
   makeFixture(scene, palette);
   const models = makeBalls(scene);
   const cueModel = makeCue(scene, palette);
+  const heldCueModel = cueModel.clone();
+  foreground.add(heldCueModel);
   const rollAxis = new THREE.Vector3();
   const spin = new THREE.Quaternion();
   const cueDirection = new THREE.Vector3();
+  const holdDirection = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
   let width = 0;
   let height = 0;
   let pixelRatio = 0;
 
-  function render({ camera, balls, cue }) {
+  function render({ camera, balls, cue, heldCue = false }) {
     const nextWidth = Math.max(canvas.clientWidth, 1);
     const nextHeight = Math.max(canvas.clientHeight, 1);
     const nextRatio = Math.min(window.devicePixelRatio || 1, 1.75);
@@ -585,6 +595,18 @@ export function createScene(canvas) {
       view.aspect = width / height;
       view.fov = 53 + Math.max(0, 1 - view.aspect) * 25;
       view.updateProjectionMatrix();
+      foregroundView.aspect = view.aspect;
+      foregroundView.fov = view.fov;
+      foregroundView.updateProjectionMatrix();
+
+      const verticalScale = Math.tan(THREE.MathUtils.degToRad(view.fov / 2));
+      const horizontalScale = verticalScale * view.aspect;
+      const tipDepth = 1.43;
+      const gripDepth = .38;
+      heldCueModel.position.set(.51 * horizontalScale * tipDepth, -.29 * verticalScale * tipDepth, -tipDepth);
+      holdDirection.set(.95 * horizontalScale * gripDepth, -1.05 * verticalScale * gripDepth, -gripDepth);
+      holdDirection.sub(heldCueModel.position).normalize();
+      heldCueModel.quaternion.setFromUnitVectors(up, holdDirection);
     }
     view.position.set(camera.x, camera.y, camera.z);
     view.rotation.set(camera.pitch, -camera.yaw, camera.roll || 0);
@@ -619,6 +641,12 @@ export function createScene(canvas) {
       cueModel.quaternion.setFromUnitVectors(up, cueDirection);
     }
     renderer.render(scene, view);
+    if (heldCue && !cue) {
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(foreground, foregroundView);
+      renderer.autoClear = true;
+    }
   }
 
   function dispose() {

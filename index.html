@@ -52,7 +52,7 @@
         </li>
         <li>
           <span>Ponto de contato</span>
-          <span class="keys"><kbd>Shift</kbd><span>+</span><kbd>Mouse</kbd><span>ou</span><kbd>Setas</kbd></span>
+          <span class="keys"><kbd>Shift</kbd><span>+ arrastar ou</span><kbd>Setas</kbd></span>
         </li>
       </ul>
 
@@ -94,8 +94,8 @@
                 <span class="keys"><kbd>Clique</kbd><kbd>Espaço</kbd></span>
               </li>
             </ul>
-            <p class="desktop-guide-note">Segure e solte para dar a tacada. <kbd>Esc</kbd> pausa.</p>
-            <p class="touch-guide">Arraste o cenário para olhar. Use os botões para andar, se inclinar e mirar. Segure e solte <strong>Tacada</strong> para jogar.</p>
+            <p class="desktop-guide-note">Ajuste a força na barra antes de tacar. <kbd>Esc</kbd> pausa.</p>
+            <p class="touch-guide">Arraste o cenário para olhar. Prepare a mira, ajuste a força na barra e toque em <strong>Tacada</strong>.</p>
           </section>
         </div>
       </section>
@@ -103,6 +103,33 @@
       <div class="game-footer">
         <p id="game-hint" class="game-hint" aria-live="polite"></p>
       </div>
+
+      <section class="play-controls" aria-label="Controles durante a partida">
+        <p class="control-heading" aria-hidden="true">Controles</p>
+        <ul class="play-guide">
+          <li><span>Andar</span><kbd>WASD</kbd></li>
+          <li><span>Olhar</span><span class="keys"><kbd>Mouse</kbd><kbd>Setas</kbd></span></li>
+          <li><span>Abaixar</span><kbd>C</kbd></li>
+          <li><span>Inclinar</span><span class="keys"><kbd>Q</kbd><kbd>E</kbd></span></li>
+          <li><span>Preparar</span><kbd>F</kbd></li>
+          <li><span>Tacada</span><span class="keys"><kbd>Clique</kbd><kbd>Espaço</kbd></span></li>
+        </ul>
+      </section>
+
+      <section class="shot-power-panel" aria-label="Ajuste da força">
+        <div class="shot-power-heading">
+          <label for="shot-power">Força<span class="power-full-label"> da tacada</span></label>
+          <output id="shot-power-value" for="shot-power" aria-live="off">55%</output>
+        </div>
+        <div class="shot-power-settings">
+          <button id="power-decrease" class="power-step" type="button" aria-label="Diminuir a força">−</button>
+          <input id="shot-power" type="range" min="5" max="100" step="1" value="55">
+          <button id="power-increase" class="power-step" type="button" aria-label="Aumentar a força">+</button>
+        </div>
+        <div class="power-shortcuts" aria-label="Atalhos para diminuir e aumentar a força">
+          <kbd>[</kbd><kbd>]</kbd>
+        </div>
+      </section>
 
       <div id="touch-controls" class="touch-controls" hidden>
         <div class="touch-pad" aria-label="Andar">
