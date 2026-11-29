@@ -8,6 +8,7 @@
   --gold: #dec18a;
   --line-color: rgb(231 217 187 / 19%);
   --gutter: clamp(1.125rem, 3.35vw, 3.75rem);
+  --hud-height: 5.25rem;
 }
 
 *, *::before, *::after {
@@ -68,7 +69,7 @@ button:focus-visible {
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: clamp(0.375rem, 2.1vw, 2rem);
-  min-height: 5.25rem;
+  min-height: calc(var(--hud-height) + env(safe-area-inset-top));
   padding: calc(0.875rem + env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) 0.875rem max(var(--gutter), env(safe-area-inset-left));
   border-bottom: 1px solid rgb(231 217 187 / 12%);
   pointer-events: none;
@@ -393,6 +394,49 @@ kbd {
   display: none;
 }
 
+.aim-controls {
+  position: absolute;
+  z-index: 3;
+  inset: calc(var(--hud-height) + 0.6rem + env(safe-area-inset-top)) var(--gutter) auto;
+  display: none;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--gutter));
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem 0.9rem;
+  margin: 0 auto;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--line-color);
+  border-radius: 0.45rem;
+  color: #f0ebdf;
+  background: rgb(13 20 15 / 83%);
+  font-size: 0.81rem;
+  list-style: none;
+  pointer-events: none;
+}
+
+body[data-aiming="true"] .aim-controls {
+  display: flex;
+}
+
+.aim-controls li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.aim-controls .keys {
+  gap: 0.23rem;
+}
+
+#cue-elevation-value {
+  min-width: 2.2rem;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
 .game-footer {
   position: absolute;
   z-index: 3;
@@ -403,7 +447,7 @@ kbd {
   pointer-events: none;
 }
 
-.game:has(#start-overlay:not([hidden])) .game-footer {
+.game:has(#start-overlay:not([hidden])) :is(.game-footer, .aim-controls) {
   visibility: hidden;
 }
 
@@ -435,7 +479,7 @@ kbd {
   pointer-events: none;
 }
 
-.touch-pad, .touch-actions {
+.touch-pad, .touch-actions, .touch-aim-actions {
   display: grid;
   gap: 0.25rem;
 }
@@ -446,6 +490,20 @@ kbd {
 
 .touch-actions {
   grid-template-columns: repeat(2, minmax(3.55rem, 1fr));
+}
+
+.touch-aim-actions {
+  display: none;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+body[data-aiming="true"] .touch-aim-actions {
+  display: grid;
+}
+
+.touch-aim-actions [data-action="tip-mode"] {
+  grid-column: 1 / -1;
 }
 
 .touch-controls button {
@@ -485,9 +543,10 @@ kbd {
 }
 
 @media (max-width: 760px) {
+  :root { --hud-height: 4.5rem; }
+
   .game-hud {
     grid-template-columns: auto 1fr auto;
-    min-height: 4.5rem;
   }
 
   .game-status {
@@ -534,11 +593,23 @@ kbd {
 }
 
 @media (pointer: coarse) {
+  body[data-aiming="true"] .aim-controls { display: none; }
   .touch-controls { display: flex; }
   .desktop-guide, .desktop-guide-note { display: none; }
 
   .touch-guide { display: block; }
-  .game-footer { inset: max(4.75rem, calc(4.1rem + env(safe-area-inset-top))) var(--gutter) auto; }
+  .game-footer { inset: calc(var(--hud-height) + 0.6rem + env(safe-area-inset-top)) var(--gutter) auto; }
+}
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 480px) {
+  .touch-actions { position: relative; }
+
+  .touch-aim-actions {
+    position: absolute;
+    right: calc(100% + 0.35rem);
+    bottom: 0;
+    width: 7.35rem;
+  }
 }
 
 @media (max-width: 535px) and (max-height: 840px) {
@@ -546,9 +617,10 @@ kbd {
 }
 
 @media (max-height: 650px) {
+  :root { --hud-height: 4.1rem; }
+
   .start-actions { margin-top: 1.15rem; }
   .control-guide { margin-top: 1.35rem; }
-  .game-hud { min-height: 4.1rem; }
 }
 
 @media (max-height: 530px) {

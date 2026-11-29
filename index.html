@@ -44,6 +44,18 @@
         </div>
       </header>
 
+      <ul id="aim-controls" class="aim-controls" aria-label="Controles da mira">
+        <li>
+          <span>Ângulo do taco</span>
+          <span class="keys"><kbd>I</kbd><kbd>K</kbd></span>
+          <output id="cue-elevation-value" aria-label="Ângulo do taco" aria-live="off">0°</output>
+        </li>
+        <li>
+          <span>Ponto de contato</span>
+          <span class="keys"><kbd>Shift</kbd><span>+</span><kbd>Mouse</kbd><span>ou</span><kbd>Setas</kbd></span>
+        </li>
+      </ul>
+
       <section id="start-overlay" class="start-overlay" aria-labelledby="overlay-title">
         <div class="start-panel">
           <h1 id="overlay-title">Mesa <em>8</em></h1>
@@ -100,6 +112,11 @@
           <button type="button" data-action="right" aria-label="Andar para a direita">Dir.</button>
         </div>
         <div class="touch-actions" aria-label="Postura e tacada">
+          <div class="touch-aim-actions" role="group" aria-label="Ajustar o taco">
+            <button type="button" data-action="cue-up" aria-label="Elevar o taco">Elevar</button>
+            <button type="button" data-action="cue-down" aria-label="Baixar o taco">Baixar</button>
+            <button type="button" data-action="tip-mode" aria-pressed="false">Ajustar ponta</button>
+          </div>
           <button type="button" data-action="lean-left" aria-label="Inclinar para a esquerda">Incl. esq.</button>
           <button type="button" data-action="lean-right" aria-label="Inclinar para a direita">Incl. dir.</button>
           <button type="button" data-action="crouch" aria-pressed="false">Abaixar</button>

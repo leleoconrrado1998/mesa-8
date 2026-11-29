@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BALL_RADIUS, POCKETS, TABLE } from './physics.js';
 
 const SURFACE_Y = 0.80;
+const CUE_TIP_RADIUS = .006;
 const BALL_COLORS = [
   '#fff6df', '#f6ba2c', '#2358aa', '#c5392d', '#6e3d93', '#e7772d',
   '#328153', '#8e382f', '#191a1b',
@@ -482,9 +483,10 @@ function makeCue(scene, palette) {
   const group = new THREE.Group();
   const ash = material(0xd3a267, .37, 0, palette.grain);
   const ferrule = material(0xf3e2bc, .24);
-  const tip = material(0x3f5753, .87);
+  const tip = material(0x476963, .87);
   const butt = material(0x62402a, .42, 0, palette.grain);
-  cylinder(group, tip, .006, .006, .006, 0, .003, 0, 16);
+  const roundedTip = new THREE.SphereGeometry(CUE_TIP_RADIUS, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
+  mesh(group, roundedTip, tip, 0, CUE_TIP_RADIUS, 0);
   cylinder(group, ferrule, .0062, .006, .017, 0, .0145, 0, 16);
   cylinder(group, ash, .012, .0062, .773, 0, .4095, 0, 20).castShadow = true;
   cylinder(group, butt, .014, .012, .305, 0, .9485, 0, 20);
@@ -496,6 +498,25 @@ function makeCue(scene, palette) {
   cylinder(group, palette.black, .014, .0135, .015, 0, 1.432, 0, 20);
   scene.add(group);
   return group;
+}
+
+function setCuePose(cue, position, axis) {
+  const { targetX, targetZ, dx, dz, elevation = .091, tipX = 0, tipY = 0, pull = 0, strikeProgress = 0 } = cue;
+  const rise = Math.sin(elevation);
+  const reach = Math.cos(elevation);
+  axis.set(-dx * reach, rise, -dz * reach);
+
+  // The contact coordinates use the plane perpendicular to the cue shaft.
+  const depth = Math.sqrt(Math.max(0, 1 - tipX * tipX - tipY * tipY));
+  const nx = axis.x * depth - dz * tipX + dx * rise * tipY;
+  const ny = axis.y * depth + reach * tipY;
+  const nz = axis.z * depth + dx * tipX + dz * rise * tipY;
+
+  // The center of the rounded leather tip sits one tip radius beyond the ball.
+  const radius = BALL_RADIUS + CUE_TIP_RADIUS;
+  const gap = .022 * (1 - strikeProgress) + pull * .155;
+  position.set(targetX + nx * radius, SURFACE_Y + BALL_RADIUS + ny * radius, targetZ + nz * radius);
+  position.addScaledVector(axis, gap - CUE_TIP_RADIUS);
 }
 
 export function createScene(canvas) {
@@ -594,9 +615,7 @@ export function createScene(canvas) {
 
     cueModel.visible = Boolean(cue);
     if (cue) {
-      const offset = BALL_RADIUS + .018 + cue.pull * .155;
-      cueModel.position.set(cue.targetX - cue.dx * offset, SURFACE_Y + BALL_RADIUS, cue.targetZ - cue.dz * offset);
-      cueDirection.set(-cue.dx, .091, -cue.dz).normalize();
+      setCuePose(cue, cueModel.position, cueDirection);
       cueModel.quaternion.setFromUnitVectors(up, cueDirection);
     }
     renderer.render(scene, view);

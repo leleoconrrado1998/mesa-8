@@ -1,4 +1,4 @@
-import { BALL_RADIUS, TABLE, createGame } from './physics.js';
+import { BALL_RADIUS, MAX_ELEVATION, TABLE, TIP_LIMIT, createGame } from './physics.js';
 import { createScene } from './scene.js';
 import { createSound } from './sound.js';
 
@@ -17,6 +17,8 @@ const hint = document.querySelector('#game-hint');
 const touchControls = document.querySelector('#touch-controls');
 const touchAim = touchControls.querySelector('[data-action="aim"]');
 const touchCrouch = touchControls.querySelector('[data-action="crouch"]');
+const touchTip = touchControls.querySelector('[data-action="tip-mode"]');
+const elevationValue = document.querySelector('#cue-elevation-value');
 
 const TABLE_HEIGHT = 0.80;
 const STANDING_HEIGHT = 1.57;
@@ -25,6 +27,7 @@ const START = { x: 0, y: STANDING_HEIGHT, z: 2.42, yaw: 0, pitch: -0.28, roll: 0
 const WALK_LIMIT = { x: 3.11, z: 3.18 };
 const POWER_TIME = 0.95;
 const STRIKE_TIME = 0.088;
+const DEGREE = Math.PI / 180;
 const TWO_PI = 2 * Math.PI;
 const LOOK_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD'];
@@ -61,7 +64,8 @@ function init() {
   const camera = { ...START, yaw: -0.17 };
   const keys = new Set();
   const touchActions = new Set();
-  const cue = { targetX: 0, targetZ: 0, dx: 0, dz: -1, pull: 0 };
+  const cue = { targetX: 0, targetZ: 0, dx: 0, dz: -1, pull: 0, strikeProgress: 0, tipX: 0, tipY: 0, elevation: 0 };
+  const shotSetup = { tipX: 0, tipY: 0, elevation: 0 };
   let playing = false;
   let started = false;
   let locked = false;
@@ -69,6 +73,7 @@ function init() {
   let crouched = false;
   let aimYaw = 0;
   let aimPitch = -0.09;
+  let touchTipMode = false;
   let chargeInput = null;
   let power = 0;
   let stroke = null;
@@ -129,6 +134,7 @@ function init() {
     Object.assign(player, START);
     Object.assign(camera, START);
     aiming = false;
+    touchTipMode = false;
     crouched = false;
     stroke = null;
     scratch = false;
@@ -149,6 +155,7 @@ function init() {
     if (aiming) {
       abortInput();
       aiming = false;
+      touchTipMode = false;
       return;
     }
     if (game.isMoving() || game.balls[0].pocketed || pocketed === 15) return;
@@ -161,13 +168,31 @@ function init() {
     }
     aimYaw = Math.atan2(dx, -dz);
     aimPitch = -0.095;
+    Object.assign(shotSetup, { tipX: 0, tipY: 0, elevation: 0 });
+    touchTipMode = false;
     aiming = true;
     messageRemaining = 0;
   }
 
-  function look(dx, dy) {
+  function adjustingTip() {
+    return touchTipMode || keys.has('ShiftLeft') || keys.has('ShiftRight');
+  }
+
+  function setElevation(change) {
+    if (aiming && !stroke) shotSetup.elevation = clamp(shotSetup.elevation + change, 0, MAX_ELEVATION);
+  }
+
+  function look(dx, dy, adjust = adjustingTip()) {
     if (stroke) return;
     if (aiming) {
+      if (adjust) {
+        const x = shotSetup.tipX + dx * 0.006;
+        const y = shotSetup.tipY - dy * 0.006;
+        const scale = Math.max(1, Math.hypot(x, y) / TIP_LIMIT);
+        shotSetup.tipX = x / scale;
+        shotSetup.tipY = y / scale;
+        return;
+      }
       aimYaw = wrap(aimYaw + dx * 0.0021);
       aimPitch = clamp(aimPitch - dy * 0.0017, -0.67, 0.43);
     } else {
@@ -185,23 +210,26 @@ function init() {
   function releaseCharge(input) {
     if (chargeInput !== input) return;
     chargeInput = null;
-    stroke = { remaining: STRIKE_TIME, power, yaw: aimYaw };
+    stroke = { remaining: STRIKE_TIME, power, yaw: aimYaw, ...shotSetup };
   }
 
   function contactWhite() {
-    if (game.shoot(Math.sin(stroke.yaw), -Math.cos(stroke.yaw), stroke.power)) {
-      sound.hit(stroke.power);
+    if (game.shoot(Math.sin(stroke.yaw), -Math.cos(stroke.yaw), stroke.power, stroke)) {
+      sound.hit(stroke.power, game.balls[0]);
       shots += 1;
     }
     aiming = false;
+    touchTipMode = false;
     power = 0;
     stroke = null;
   }
 
   function stepGame(dt) {
+    let index = 0;
     for (const event of game.step(dt)) {
+      sound.contact(event, game.balls[event.number], index);
+      index += 1;
       if (event.type === 'pocket') {
-        sound.pocket();
         if (event.number === 0) {
           scratch = true;
           announce('A branca caiu. Ela volta assim que as bolas pararem.');
@@ -209,8 +237,6 @@ function init() {
           pocketed += 1;
           if (pocketed === 15) announce('Mesa limpa. Treino concluído!');
         }
-      } else if (event.type === 'ball' || event.type === 'rail') {
-        sound.collision(event.speed, event.type === 'rail');
       }
     }
     if (scratch && !game.isMoving() && game.respawnCue()) {
@@ -223,9 +249,16 @@ function init() {
     const down = (key, action) => Number(keys.has(key) || touchActions.has(action));
     const turn = Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'));
     const tilt = Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp'));
-    if (turn || tilt) look(turn * dt * 550, tilt * dt * 465);
+    const adjust = aiming && adjustingTip();
+    if (turn || tilt) {
+      look(turn * dt * (adjust ? 170 : 550), tilt * dt * (adjust ? 170 : 465), adjust);
+    }
 
-    if (aiming) return;
+    if (aiming) {
+      const elevation = down('KeyI', 'cue-up') - down('KeyK', 'cue-down');
+      if (elevation) setElevation(elevation * dt * 0.44);
+      return;
+    }
     const forward = down('KeyW', 'forward') - down('KeyS', 'back');
     const side = down('KeyD', 'right') - down('KeyA', 'left');
     if (!forward && !side) return;
@@ -250,11 +283,13 @@ function init() {
     let y = crouched ? CROUCH_HEIGHT : STANDING_HEIGHT;
     if (aiming) {
       const white = game.balls[0];
+      const elevation = stroke?.elevation ?? shotSetup.elevation;
+      const distance = 0.75;
       yaw = stroke?.yaw ?? aimYaw;
-      pitch = aimPitch;
-      x = white.x - Math.sin(yaw) * 0.81;
-      z = white.z + Math.cos(yaw) * 0.81;
-      y = TABLE_HEIGHT + BALL_RADIUS + (crouched ? 0.083 : 0.145);
+      pitch = aimPitch - elevation * 0.94;
+      x = white.x - Math.sin(yaw) * distance;
+      z = white.z + Math.cos(yaw) * distance;
+      y = TABLE_HEIGHT + BALL_RADIUS + (crouched ? 0.086 : 0.145) + distance * Math.tan(elevation);
     }
 
     const offset = lean * (aiming ? 0.105 : 0.25);
@@ -273,6 +308,10 @@ function init() {
     write(gameStatus, pocketed === 15 ? 'Mesa limpa' : aiming ? 'Em posição' : 'Treino livre');
     if (touchAim.ariaPressed !== String(aiming)) touchAim.ariaPressed = String(aiming);
     if (touchCrouch.ariaPressed !== String(crouched)) touchCrouch.ariaPressed = String(crouched);
+    if (touchTip.ariaPressed !== String(touchTipMode)) touchTip.ariaPressed = String(touchTipMode);
+    const showingAim = String(playing && aiming);
+    if (document.body.dataset.aiming !== showingAim) document.body.dataset.aiming = showingAim;
+    write(elevationValue, `${Math.round(shotSetup.elevation / DEGREE)}°`);
 
     let text;
     if (!started) text = '';
@@ -281,9 +320,10 @@ function init() {
     else if (stroke) text = '';
     else if (chargeInput !== null) text = 'Solte para dar a tacada';
     else if (aiming) {
-      if (coarsePointer.matches) text = 'Arraste para alinhar o taco · Segure e solte Tacada';
-      else if (!locked) text = 'Botão direito ou setas para mirar · Segure e solte o clique esquerdo';
-      else text = 'Alinhe o taco · Segure e solte o clique esquerdo';
+      if (coarsePointer.matches) text = touchTipMode ? 'Arraste para mover a ponta do taco' : 'Arraste para mirar · Segure e solte Tacada';
+      else if (adjustingTip()) text = 'Mova a ponta do taco sobre a branca';
+      else if (!locked) text = 'Arraste com o botão direito para mirar · Segure e solte o esquerdo para bater';
+      else text = 'Segure e solte o clique esquerdo para bater';
     } else if (game.isMoving()) text = 'Observe a mesa enquanto as bolas rolam';
     else if (coarsePointer.matches) text = 'Explore a mesa · Toque em Mirar para preparar a tacada';
     else text = locked ? 'F para preparar a tacada' : 'Arraste para olhar · F para preparar a tacada';
@@ -308,7 +348,7 @@ function init() {
     if (wasLocked && !locked && playing) pause();
   });
   document.addEventListener('mousemove', (event) => {
-    if (playing && locked) look(event.movementX, event.movementY);
+    if (playing && locked) look(event.movementX, event.movementY, event.shiftKey || touchTipMode);
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && playing) pause();
@@ -324,6 +364,13 @@ function init() {
     if (event.code === 'Escape') pause();
     if (event.code === 'KeyC') crouched = !crouched;
     if (event.code === 'KeyF') toggleAim();
+    if (event.code === 'KeyI') setElevation(DEGREE);
+    if (event.code === 'KeyK') setElevation(-DEGREE);
+    if (aiming && event.shiftKey && LOOK_KEYS.includes(event.code)) {
+      const x = Number(event.code === 'ArrowRight') - Number(event.code === 'ArrowLeft');
+      const y = Number(event.code === 'ArrowDown') - Number(event.code === 'ArrowUp');
+      look(x * 8, y * 8, true);
+    }
     if (event.code === 'Space') startCharge('keyboard');
   });
   document.addEventListener('keyup', (event) => {
@@ -334,7 +381,7 @@ function init() {
   canvas.addEventListener('contextmenu', (event) => event.preventDefault());
   canvas.addEventListener('pointerdown', (event) => {
     if (!playing) return;
-    if (aiming && event.pointerType === 'mouse' && event.button === 0) {
+    if (aiming && event.pointerType === 'mouse' && event.button === 0 && !event.shiftKey) {
       if (!locked) canvas.setPointerCapture(event.pointerId);
       startCharge(event.pointerId);
     } else if (!locked && drag === null && (event.button === 0 || event.button === 2)) {
@@ -344,7 +391,7 @@ function init() {
   });
   canvas.addEventListener('pointermove', (event) => {
     if (playing && !locked && drag?.id === event.pointerId) {
-      look(event.clientX - drag.x, event.clientY - drag.y);
+      look(event.clientX - drag.x, event.clientY - drag.y, event.shiftKey || touchTipMode);
       drag.x = event.clientX;
       drag.y = event.clientY;
     }
@@ -369,6 +416,9 @@ function init() {
       touchActions.add(action);
       if (action === 'aim') toggleAim();
       if (action === 'crouch') crouched = !crouched;
+      if (action === 'tip-mode' && aiming && !stroke) touchTipMode = !touchTipMode;
+      if (action === 'cue-up') setElevation(DEGREE);
+      if (action === 'cue-down') setElevation(-DEGREE);
       if (action === 'shoot') startCharge(event.pointerId);
     });
     button.addEventListener('pointerup', (event) => {
@@ -408,7 +458,12 @@ function init() {
       cue.dx = Math.sin(yaw);
       cue.dz = -Math.cos(yaw);
       cue.pull = stroke ? stroke.power * stroke.remaining / STRIKE_TIME : power;
+      cue.strikeProgress = stroke ? 1 - stroke.remaining / STRIKE_TIME : 0;
+      cue.tipX = stroke?.tipX ?? shotSetup.tipX;
+      cue.tipY = stroke?.tipY ?? shotSetup.tipY;
+      cue.elevation = stroke?.elevation ?? shotSetup.elevation;
     }
+    sound.update(camera, game.balls, playing);
     scene.render({ camera, balls: game.balls, cue: aiming ? cue : null, elapsed });
     refreshHud();
     requestAnimationFrame(frame);
