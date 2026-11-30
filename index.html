@@ -44,29 +44,65 @@
         </div>
       </header>
 
-      <ul id="aim-controls" class="aim-controls" aria-label="Controles da mira">
-        <li>
-          <span>Ângulo do taco</span>
-          <span class="keys"><kbd>I</kbd><kbd>K</kbd></span>
-          <output id="cue-elevation-value" aria-label="Ângulo do taco" aria-live="off">0°</output>
-        </li>
-        <li>
-          <span>Ponto de contato</span>
-          <span class="keys"><kbd>Shift</kbd><span>+ arrastar ou</span><kbd>Setas</kbd></span>
-        </li>
-      </ul>
-
-      <section id="start-overlay" class="start-overlay" aria-labelledby="overlay-title">
+      <section id="start-overlay" class="start-overlay" data-view="menu" aria-labelledby="overlay-title">
         <div class="start-panel">
           <h1 id="overlay-title">Mesa <em>8</em></h1>
           <p id="overlay-description">Sinuca em primeira pessoa. Circule pela mesa, incline-se e mire pelo taco.</p>
 
-          <div class="start-actions">
-            <button id="start-button" class="start-button" type="button">Jogar</button>
+          <div class="start-actions" data-show="menu">
+            <button id="start-button" class="start-button" type="button">Treino livre</button>
+            <button id="friends-button" class="restart-button" type="button">Jogar com amigos</button>
             <button id="restart-button" class="restart-button" type="button" hidden>Reiniciar mesa</button>
+            <button id="leave-button" class="restart-button" type="button" hidden>Sair da sala</button>
           </div>
 
-          <section class="control-guide" aria-label="Controles">
+          <section class="online-view" data-show="online" aria-label="Jogar com amigos">
+            <label class="field">
+              <span>Seu nome</span>
+              <input id="player-name" type="text" maxlength="20" autocomplete="nickname" spellcheck="false" placeholder="Como os amigos vão te ver">
+            </label>
+            <div class="online-choice">
+              <button id="create-room" class="start-button" type="button">Criar sala</button>
+              <span class="online-or">ou</span>
+              <div class="join-row">
+                <input id="room-code" type="text" maxlength="4" autocomplete="off" spellcheck="false" aria-label="Código da sala" placeholder="Código">
+                <button id="join-room" class="restart-button" type="button">Entrar</button>
+              </div>
+            </div>
+            <p id="online-error" class="form-error" role="alert"></p>
+            <button id="online-back" class="link-button" type="button">← Voltar</button>
+          </section>
+
+          <section class="lobby-view" data-show="lobby" aria-label="Sala">
+            <div id="lobby-result" class="lobby-result" hidden>
+              <p id="lobby-result-title" class="lobby-result-title"></p>
+              <p id="lobby-result-text"></p>
+            </div>
+            <div class="lobby-code">
+              <span>Sala</span>
+              <strong id="lobby-code"></strong>
+              <button id="copy-link" class="restart-button" type="button">Copiar link</button>
+            </div>
+            <p class="lobby-heading">Participantes</p>
+            <ul id="lobby-members" class="lobby-members"></ul>
+            <p class="lobby-heading">Partida</p>
+            <div class="lobby-settings">
+              <div class="setting-row"><span>Modo de jogo</span><strong>Bola 8</strong></div>
+              <label class="setting-row">
+                <span>Cantar a caçapa da 8</span>
+                <input id="setting-call" type="checkbox" class="switch">
+              </label>
+            </div>
+            <p id="lobby-note" class="lobby-note"></p>
+            <div class="start-actions">
+              <button id="lobby-start" class="start-button" type="button">Sortear e começar</button>
+              <p id="lobby-waiting" class="lobby-waiting">Aguardando o anfitrião começar…</p>
+              <button id="lobby-leave" class="restart-button" type="button">Sair da sala</button>
+            </div>
+            <p id="lobby-error" class="form-error" role="alert"></p>
+          </section>
+
+          <section class="control-guide" data-show="menu" aria-label="Controles">
             <p class="control-heading" aria-hidden="true">Controles</p>
             <ul class="desktop-guide">
               <li>
@@ -91,43 +127,86 @@
               </li>
               <li>
                 <span>Dar tacada</span>
-                <span class="keys"><kbd>Clique</kbd><kbd>Espaço</kbd></span>
+                <span class="keys"><kbd>Segure Espaço</kbd></span>
               </li>
             </ul>
-            <p class="desktop-guide-note">Ajuste a força na barra antes de tacar. <kbd>Esc</kbd> pausa.</p>
-            <p class="touch-guide">Arraste o cenário para olhar. Prepare a mira, ajuste a força na barra e toque em <strong>Tacada</strong>.</p>
+            <p class="desktop-guide-note">Na mira, puxe a barra de força para baixo e solte para tacar. A roda do mouse faz o ajuste fino. <kbd>Esc</kbd> pausa.</p>
+            <p class="touch-guide">Arraste o cenário para olhar. Toque em <strong>Mirar</strong>, arraste para alinhar e puxe a barra de força para baixo. Solte para tacar.</p>
           </section>
         </div>
       </section>
+
+      <section id="draw-overlay" class="draw-overlay" aria-labelledby="draw-title" hidden>
+        <div class="draw-panel">
+          <p id="draw-title" class="draw-title">Sorteio</p>
+          <p id="draw-reel" class="draw-reel" aria-live="polite"></p>
+          <div id="draw-teams" class="draw-teams" hidden></div>
+          <p id="draw-breaker" class="draw-breaker" aria-live="polite"></p>
+          <button id="draw-finish" class="start-button" type="button" hidden>Começar</button>
+        </div>
+      </section>
+
+      <aside id="match-panel" class="match-panel" aria-label="Placar da partida" hidden></aside>
+      <div id="crosshair" class="crosshair" aria-hidden="true"></div>
 
       <div class="game-footer">
         <p id="game-hint" class="game-hint" aria-live="polite"></p>
       </div>
 
       <section class="play-controls" aria-label="Controles durante a partida">
-        <p class="control-heading" aria-hidden="true">Controles</p>
-        <ul class="play-guide">
+        <p class="control-heading walk-heading" aria-hidden="true">Controles</p>
+        <ul class="play-guide walk-guide">
           <li><span>Andar</span><kbd>WASD</kbd></li>
           <li><span>Olhar</span><span class="keys"><kbd>Mouse</kbd><kbd>Setas</kbd></span></li>
           <li><span>Abaixar</span><kbd>C</kbd></li>
           <li><span>Inclinar</span><span class="keys"><kbd>Q</kbd><kbd>E</kbd></span></li>
-          <li><span>Preparar</span><kbd>F</kbd></li>
-          <li><span>Tacada</span><span class="keys"><kbd>Clique</kbd><kbd>Espaço</kbd></span></li>
+          <li><span>Mirar</span><kbd>F</kbd></li>
+        </ul>
+        <p class="controls-toggle-note"><kbd>H</kbd> oculta este painel</p>
+        <p class="control-heading aim-heading" aria-hidden="true">Na mira</p>
+        <ul class="play-guide aim-guide">
+          <li><span>Girar a mira</span><span class="keys"><kbd>Arrastar</kbd><kbd>← →</kbd></span></li>
+          <li><span>Ajuste fino</span><span class="keys"><kbd>Roda</kbd><kbd>A</kbd><kbd>D</kbd></span></li>
+          <li><span>Força e tacada</span><span class="keys"><kbd>Segure Espaço</kbd><kbd>Botão dir. ↓</kbd></span></li>
+          <li><span>Efeito</span><span class="keys"><kbd>Shift</kbd><span>+ arrastar</span></span></li>
+          <li><span>Ângulo do taco</span><span class="keys"><kbd>I</kbd><kbd>K</kbd></span></li>
+          <li><span>Aproximar câmera</span><span class="keys"><kbd>W</kbd><kbd>S</kbd></span></li>
+          <li><span>Cancelar</span><span class="keys"><kbd>Esc</kbd><kbd>F</kbd></span></li>
+          <li><span>Ocultar painel</span><kbd>H</kbd></li>
         </ul>
       </section>
 
-      <section class="shot-power-panel" aria-label="Ajuste da força">
-        <div class="shot-power-heading">
-          <label for="shot-power">Força<span class="power-full-label"> da tacada</span></label>
-          <output id="shot-power-value" for="shot-power" aria-live="off">55%</output>
+      <section id="shot-panel" class="shot-panel" aria-label="Tacada">
+        <div id="pocket-call" class="pocket-call" hidden>
+          <p class="panel-label">Caçapa da 8</p>
+          <div class="pocket-table" role="group" aria-label="Escolha a caçapa da 8">
+            <span id="pocket-eight" class="pocket-ball eight" aria-hidden="true"></span>
+            <span id="pocket-cue" class="pocket-ball cue" aria-hidden="true"></span>
+            <button type="button" data-pocket="0" aria-label="Canto do fundo à esquerda"></button>
+            <button type="button" data-pocket="1" aria-label="Canto do fundo à direita"></button>
+            <button type="button" data-pocket="2" aria-label="Meio à esquerda"></button>
+            <button type="button" data-pocket="3" aria-label="Meio à direita"></button>
+            <button type="button" data-pocket="4" aria-label="Canto da cabeceira à esquerda"></button>
+            <button type="button" data-pocket="5" aria-label="Canto da cabeceira à direita"></button>
+          </div>
+          <p id="pocket-call-value" class="power-tip">Toque numa caçapa</p>
         </div>
-        <div class="shot-power-settings">
-          <button id="power-decrease" class="power-step" type="button" aria-label="Diminuir a força">−</button>
-          <input id="shot-power" type="range" min="5" max="100" step="1" value="55">
-          <button id="power-increase" class="power-step" type="button" aria-label="Aumentar a força">+</button>
+        <div class="spin-control">
+          <p class="panel-label">Efeito</p>
+          <div id="spin-pad" class="spin-pad" role="group" aria-label="Ponto de contato na bola branca" title="Arraste para escolher onde o taco bate · duplo clique centraliza">
+            <span class="spin-limit" aria-hidden="true"></span>
+            <span id="spin-dot" class="spin-dot" aria-hidden="true"></span>
+          </div>
+          <p class="panel-value"><span>Ângulo</span><output id="cue-elevation-value" aria-label="Ângulo do taco">0°</output></p>
         </div>
-        <div class="power-shortcuts" aria-label="Atalhos para diminuir e aumentar a força">
-          <kbd>[</kbd><kbd>]</kbd>
+        <div class="power-control">
+          <p class="panel-label">Força <output id="shot-power-value" aria-live="off">0%</output></p>
+          <div id="power-meter" class="power-meter" role="slider" aria-label="Força da tacada" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" title="Puxe para baixo e solte para tacar">
+            <span class="power-fill" aria-hidden="true"></span>
+            <span id="power-last" class="power-last" aria-hidden="true" hidden></span>
+            <span class="power-cue" aria-hidden="true"></span>
+          </div>
+          <p class="power-tip">Puxe ↓ e solte</p>
         </div>
       </section>
 
@@ -140,15 +219,15 @@
         </div>
         <div class="touch-actions" aria-label="Postura e tacada">
           <div class="touch-aim-actions" role="group" aria-label="Ajustar o taco">
+            <button type="button" data-action="fine-left" aria-label="Girar a mira devagar para a esquerda">◀ Fino</button>
+            <button type="button" data-action="fine-right" aria-label="Girar a mira devagar para a direita">Fino ▶</button>
             <button type="button" data-action="cue-up" aria-label="Elevar o taco">Elevar</button>
             <button type="button" data-action="cue-down" aria-label="Baixar o taco">Baixar</button>
-            <button type="button" data-action="tip-mode" aria-pressed="false">Ajustar ponta</button>
           </div>
           <button type="button" data-action="lean-left" aria-label="Inclinar para a esquerda">Incl. esq.</button>
           <button type="button" data-action="lean-right" aria-label="Inclinar para a direita">Incl. dir.</button>
           <button type="button" data-action="crouch" aria-pressed="false">Abaixar</button>
           <button type="button" data-action="aim" aria-pressed="false">Mirar</button>
-          <button type="button" data-action="shoot">Tacada</button>
         </div>
       </div>
     </main>

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BALL_RADIUS, POCKETS, TABLE } from './physics.js';
+import { BALL_RADIUS, HEAD_STRING, POCKETS, TABLE } from './physics.js';
 
 const SURFACE_Y = 0.80;
 const CUE_TIP_RADIUS = .006;
@@ -516,9 +516,140 @@ function setCuePose(cue, position, axis) {
 
   // The center of the rounded leather tip sits one tip radius beyond the ball.
   const radius = BALL_RADIUS + CUE_TIP_RADIUS;
-  const gap = .022 * (1 - strikeProgress) + pull * .155;
+  const gap = .022 * (1 - strikeProgress) + pull * .21;
   position.set(targetX + nx * radius, SURFACE_Y + BALL_RADIUS + ny * radius, targetZ + nz * radius);
   position.addScaledVector(axis, gap - CUE_TIP_RADIUS);
+}
+
+function makeGuide(scene) {
+  const group = new THREE.Group();
+  group.visible = false;
+  scene.add(group);
+  const strip = new THREE.PlaneGeometry(1, 1);
+  strip.rotateX(-Math.PI / 2);
+  const overlay = (color, opacity, extra = {}) => new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity, depthWrite: false, fog: false, ...extra,
+  });
+  const line = (color, opacity) => {
+    const object = new THREE.Mesh(strip, overlay(color, opacity));
+    object.renderOrder = 3;
+    group.add(object);
+    return object;
+  };
+  const aim = line(0xfff4dc, .62);
+  const object = line(0xf6c968, .9);
+  const deflection = line(0xfff4dc, .4);
+  const bounce = line(0xfff4dc, .32);
+  const ghostRing = new THREE.Mesh(new THREE.RingGeometry(BALL_RADIUS * .88, BALL_RADIUS, 48), overlay(0xfff4dc, .9, { side: THREE.DoubleSide }));
+  const ghostBall = new THREE.Mesh(new THREE.SphereGeometry(BALL_RADIUS, 24, 14), overlay(0xfff4dc, .13));
+  const marker = new THREE.Mesh(new THREE.RingGeometry(BALL_RADIUS * .55, BALL_RADIUS * .7, 32), overlay(0xfff4dc, .55));
+  marker.geometry.rotateX(-Math.PI / 2);
+  for (const item of [ghostRing, ghostBall, marker]) {
+    item.renderOrder = 4;
+    group.add(item);
+  }
+  const lineY = SURFACE_Y + .0012;
+
+  function place(item, ax, az, dx, dz, length, width) {
+    item.visible = length > .003;
+    if (!item.visible) return;
+    item.position.set(ax + dx * length / 2, lineY, az + dz * length / 2);
+    item.rotation.set(0, Math.atan2(dx, dz), 0);
+    item.scale.set(width, 1, length);
+  }
+
+  // options: { reach, object: 'short' | 'full' | false, objectScale, deflection, bounce }
+  // `reach` is the length of line the player actually sees.
+  function update(guide, cueBall, view, options) {
+    group.visible = Boolean(guide && options && cueBall && !cueBall.pocketed);
+    if (!group.visible) return;
+    const { x, z, dx, dz } = guide;
+    const startX = cueBall.x + dx * BALL_RADIUS;
+    const startZ = cueBall.z + dz * BALL_RADIUS;
+    const travel = Math.max(0, (x - startX) * dx + (z - startZ) * dz);
+    // From the aiming camera, the cue ball hides the felt just in front of it. The line
+    // starts where it comes out from behind the ball, so its visible length stays the same.
+    const cameraDistance = (cueBall.x - view.position.x) * dx + (cueBall.z - view.position.z) * dz;
+    const cameraHeight = view.position.y - SURFACE_Y;
+    const ballTop = BALL_RADIUS * 2;
+    const hidden = cameraDistance > 0 && cameraHeight > ballTop * 1.05
+      ? Math.max(0, cameraDistance * ballTop / (cameraHeight - ballTop) - BALL_RADIUS)
+      : 0;
+    const from = Math.min(hidden, travel);
+    const until = Math.min(travel, hidden + options.reach);
+    const reached = travel <= hidden + options.reach;
+    place(aim, startX + dx * from, startZ + dz * from, dx, dz, until - from, .0045);
+
+    const hitBall = guide.kind === 'ball' && reached;
+    ghostRing.visible = ghostBall.visible = hitBall;
+    marker.visible = !hitBall && reached;
+    object.visible = deflection.visible = bounce.visible = false;
+    if (hitBall) {
+      ghostBall.position.set(x, SURFACE_Y + BALL_RADIUS, z);
+      ghostRing.position.copy(ghostBall.position);
+      ghostRing.quaternion.copy(view.quaternion);
+      if (options.object) {
+        const short = (.05 + .42 * guide.objectShare) * (options.objectScale ?? 1);
+        const length = options.object === 'full' ? Math.max(short, guide.objectTravel - BALL_RADIUS) : short;
+        place(object, guide.targetX + guide.objectX * BALL_RADIUS, guide.targetZ + guide.objectZ * BALL_RADIUS,
+          guide.objectX, guide.objectZ, length, .0055);
+      }
+      if (options.deflection && guide.cueShare > .03) {
+        place(deflection, x, z, guide.cueX, guide.cueZ, .04 + .3 * guide.cueShare, .0036);
+      }
+    } else if (reached) {
+      marker.position.set(x, lineY + .0002, z);
+      if (options.bounce && guide.kind === 'rail') place(bounce, x, z, guide.bounceX, guide.bounceZ, .3, .0036);
+    }
+  }
+
+  return update;
+}
+
+// Table markers for online play: the cue ball in hand, the head string and the called pocket.
+function makeMarkers(scene) {
+  const overlay = (color, opacity) => new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity, depthWrite: false, fog: false,
+  });
+  const ghostFinish = overlay(0xfff6df, .5);
+  const ghost = new THREE.Mesh(new THREE.SphereGeometry(BALL_RADIUS, 28, 16), ghostFinish);
+  const ghostRing = new THREE.Mesh(new THREE.RingGeometry(BALL_RADIUS * 1.05, BALL_RADIUS * 1.3, 40), overlay(0xfff6df, .7));
+  ghostRing.geometry.rotateX(-Math.PI / 2);
+  const kitchenLine = new THREE.Mesh(new THREE.PlaneGeometry(TABLE.halfWidth * 2, .004), overlay(0xfff6df, .45));
+  kitchenLine.geometry.rotateX(-Math.PI / 2);
+  kitchenLine.position.set(0, SURFACE_Y + .001, HEAD_STRING);
+  const kitchenShade = new THREE.Mesh(
+    new THREE.PlaneGeometry(TABLE.halfWidth * 2, TABLE.halfLength - HEAD_STRING),
+    overlay(0xfff6df, .06),
+  );
+  kitchenShade.geometry.rotateX(-Math.PI / 2);
+  kitchenShade.position.set(0, SURFACE_Y + .0008, (HEAD_STRING + TABLE.halfLength) / 2);
+  const pocketRing = new THREE.Mesh(new THREE.TorusGeometry(1, .09, 10, 48), overlay(0xf3c76b, .95));
+  pocketRing.rotation.x = -Math.PI / 2;
+  for (const item of [ghost, ghostRing, kitchenLine, kitchenShade, pocketRing]) {
+    item.renderOrder = 4;
+    item.visible = false;
+    scene.add(item);
+  }
+
+  return function update({ placement = null, kitchen = false, calledPocket = null, elapsed = 0 }) {
+    ghost.visible = ghostRing.visible = Boolean(placement);
+    if (placement) {
+      ghost.position.set(placement.x, SURFACE_Y + BALL_RADIUS, placement.z);
+      ghostRing.position.set(placement.x, SURFACE_Y + .0012, placement.z);
+      const color = placement.valid ? 0xfff6df : 0xe0533a;
+      ghostFinish.color.setHex(color);
+      ghostRing.material.color.setHex(color);
+    }
+    kitchenLine.visible = kitchenShade.visible = kitchen;
+    const pocket = POCKETS[calledPocket];
+    pocketRing.visible = Boolean(pocket);
+    if (pocket) {
+      const radius = pocket.radius + .012 + Math.sin(elapsed * 4) * .004;
+      pocketRing.position.set(pocket.x, SURFACE_Y + .006, pocket.z);
+      pocketRing.scale.set(radius, radius, radius);
+    }
+  };
 }
 
 export function createScene(canvas) {
@@ -571,6 +702,12 @@ export function createScene(canvas) {
   makeFixture(scene, palette);
   const models = makeBalls(scene);
   const cueModel = makeCue(scene, palette);
+  const updateGuide = makeGuide(scene);
+  const updateMarkers = makeMarkers(scene);
+  const raycaster = new THREE.Raycaster();
+  const tablePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(SURFACE_Y + BALL_RADIUS));
+  const pointer = new THREE.Vector2();
+  const hit = new THREE.Vector3();
   const heldCueModel = cueModel.clone();
   foreground.add(heldCueModel);
   const rollAxis = new THREE.Vector3();
@@ -582,7 +719,10 @@ export function createScene(canvas) {
   let height = 0;
   let pixelRatio = 0;
 
-  function render({ camera, balls, cue, heldCue = false }) {
+  function render({
+    camera, balls, cue, heldCue = false, guide = null, guideOptions = null,
+    placement = null, kitchen = false, calledPocket = null, elapsed = 0,
+  }) {
     const nextWidth = Math.max(canvas.clientWidth, 1);
     const nextHeight = Math.max(canvas.clientHeight, 1);
     const nextRatio = Math.min(window.devicePixelRatio || 1, 1.75);
@@ -610,6 +750,9 @@ export function createScene(canvas) {
     }
     view.position.set(camera.x, camera.y, camera.z);
     view.rotation.set(camera.pitch, -camera.yaw, camera.roll || 0);
+    view.updateMatrixWorld();
+    updateGuide(cue ? guide : null, balls[0], view, guideOptions);
+    updateMarkers({ placement, kitchen, calledPocket, elapsed });
 
     for (const data of balls) {
       const model = models[data.number];
@@ -641,7 +784,7 @@ export function createScene(canvas) {
       cueModel.quaternion.setFromUnitVectors(up, cueDirection);
     }
     renderer.render(scene, view);
-    if (heldCue && !cue) {
+    if (heldCue) {
       renderer.autoClear = false;
       renderer.clearDepth();
       renderer.render(foreground, foregroundView);
@@ -663,5 +806,12 @@ export function createScene(canvas) {
     renderer.dispose();
   }
 
-  return { render, dispose };
+  // Where a point on the screen (-1..1 on both axes) lands on the table, at ball-center height.
+  function pickTable(x, y) {
+    pointer.set(x, y);
+    raycaster.setFromCamera(pointer, view);
+    return raycaster.ray.intersectPlane(tablePlane, hit) ? { x: hit.x, z: hit.z } : null;
+  }
+
+  return { render, dispose, pickTable };
 }

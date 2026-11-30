@@ -6,7 +6,7 @@ export const output = fileURLToPath(new URL('dist/', project));
 
 export async function build() {
   await mkdir(new URL('dist/vendor/', project), { recursive: true });
-  const appFiles = ['index.html', 'styles.css', 'main.js', 'scene.js', 'physics.js', 'sound.js'];
+  const appFiles = ['index.html', 'styles.css', 'main.js', 'scene.js', 'physics.js', 'sound.js', 'rules.js', 'online.js'];
   const threeFiles = ['three.module.js', 'three.core.js'];
   await Promise.all([
     ...appFiles.map((file) => copyFile(new URL(file, project), new URL(`dist/${file}`, project))),
